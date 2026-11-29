@@ -1,58 +1,58 @@
 SHELL := /bin/bash
+COMPOSE := docker-compose --env-file srcs/.env -f srcs/docker-compose.yml
 
-.PHONY: help setup build up down logs ps clean fclean re start stop
+.DEFAULT_GOAL := up
+.PHONY: help setup check-env build up down logs ps clean fclean re start stop restart
 
 help:
-	@echo "Inception Docker Project - Available commands:"
-	@echo ""
-	@echo "  make setup      - Initial setup (creates directories, updates paths)"
-	@echo "  make build      - Build all Docker images"
-	@echo "  make up         - Start all services"
-	@echo "  make down       - Stop all services"
-	@echo "  make restart    - Restart all services"
-	@echo "  make logs       - View service logs"
-	@echo "  make ps         - Show service status"
-	@echo "  make clean      - Stop services and remove images"
-	@echo "  make fclean     - Stop and remove everything (data preserved in ~/data)"
-	@echo "  make re         - Full rebuild from scratch"
-	@echo ""
+	@echo "Inception - commands:"
+	@echo "  make setup     Create data folders and srcs/.env from its example"
+	@echo "  make           Validate configuration, build images and start services"
+	@echo "  make build     Build service images"
+	@echo "  make up        Build and start the stack"
+	@echo "  make ps        Show service status"
+	@echo "  make logs      Follow service logs"
+	@echo "  make stop      Stop services without removing containers"
+	@echo "  make down      Stop and remove containers and network"
+	@echo "  make clean     Same as down; persistent host data is kept"
+	@echo "  make fclean    Remove Compose volumes too; host data folders are kept"
+	@echo "  make re        Rebuild and start the stack"
 
 setup:
-	@bash setup.sh
+	@bash ./setup.sh
 
-build:
-	@docker-compose build
+check-env: setup
+	@bash ./setup.sh --check-env
 
-up: build
-	@docker-compose up -d
-	@echo "✓ Services started. Access WordPress at https://localhost"
+build: check-env
+	@$(COMPOSE) build
 
-start:
-	@docker-compose up -d
+up: check-env
+	@$(COMPOSE) up --build -d
+	@echo "Services started. Open https://<login>.42.fr"
 
-down:
-	@docker-compose down
+start: up
 
 stop:
-	@docker-compose stop
+	@$(COMPOSE) stop
+
+down:
+	@$(COMPOSE) down --remove-orphans
 
 restart:
-	@docker-compose restart
+	@$(COMPOSE) restart
 
 logs:
-	@docker-compose logs -f
+	@$(COMPOSE) logs -f
 
 ps:
-	@docker-compose ps
+	@$(COMPOSE) ps
 
-clean:
-	@docker-compose down --remove-orphans
+clean: down
 
-fclean: clean
-	@docker-compose down -v --remove-orphans
-	@echo "✓ All containers and volumes removed. Data in ~/data/ is preserved."
+fclean:
+	@$(COMPOSE) down -v --remove-orphans
+	@echo "Compose volumes removed; data in USER_DATA_PATH remains on the host."
 
-re: fclean setup up
-
-.DEFAULT_GOAL := help
-
+re: down
+	@$(MAKE) up

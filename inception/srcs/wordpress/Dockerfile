@@ -1,17 +1,19 @@
-FROM debian:bullseye
+FROM debian:bookworm
 
-RUN apt-get update && apt-get install -y \
-  php-fpm php-mysql php-curl php-gd php-mbstring php-xml php-zip \
-  mariadb-client wget curl && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    php8.2-fpm php8.2-mysql php8.2-curl php8.2-gd php8.2-mbstring \
+    php8.2-xml php8.2-zip mariadb-client ca-certificates curl wget \
+    && rm -rf /var/lib/apt/lists/*
 
-RUN mkdir -p /var/www/html && cd /var/www/html && \
-  wget https://wordpress.org/latest.tar.gz && tar -xzf latest.tar.gz && mv wordpress/* . && rm -rf wordpress latest.tar.gz && chown -R www-data:www-data /var/www/html
+RUN mkdir -p /var/www/html \
+    && sed -i 's|listen = /run/php/php8.2-fpm.sock|listen = 9000|' \
+        /etc/php/8.2/fpm/pool.d/www.conf \
+    && curl -fsSL https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar \
+        -o /usr/local/bin/wp \
+    && chmod 755 /usr/local/bin/wp
 
-RUN sed -i 's|listen = /run/php/php7.4-fpm.sock|listen = 9000|' /etc/php/7.4/fpm/pool.d/www.conf
+COPY ./tools/init.sh /usr/local/bin/wordpress-init.sh
+RUN chmod 755 /usr/local/bin/wordpress-init.sh
 
-RUN curl -O https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar && chmod +x wp-cli.phar && mv wp-cli.phar /usr/local/bin/wp
-
-COPY ./tools/init.sh /tmp/init.sh
-RUN chmod +x /tmp/init.sh
 EXPOSE 9000
-CMD ["/tmp/init.sh"]
+CMD ["/usr/local/bin/wordpress-init.sh"]

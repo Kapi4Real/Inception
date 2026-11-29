@@ -3,7 +3,7 @@ version: '3.8'
 services:
   mariadb:
     build:
-      context: ./srcs/mariadb
+      context: ./mariadb
     image: mariadb:1.0
     container_name: mariadb
     environment:
@@ -19,7 +19,7 @@ services:
 
   wordpress:
     build:
-      context: ./srcs/wordpress
+      context: ./wordpress
     image: wordpress:1.0
     container_name: wordpress
     depends_on:
@@ -28,7 +28,6 @@ services:
       DB_NAME: ${DB_NAME}
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
-      DB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
       WP_TITLE: ${WP_TITLE}
       WP_ADMIN: ${WP_ADMIN}
       WP_ADMIN_PASSWORD: ${WP_ADMIN_PASSWORD}
@@ -42,15 +41,17 @@ services:
 
   nginx:
     build:
-      context: ./srcs/nginx
+      context: ./nginx
     image: nginx:1.0
     container_name: nginx
     depends_on:
       - wordpress
+    environment:
+      DOMAIN_NAME: ${DOMAIN_NAME}
     ports:
       - "443:443"
     volumes:
-      - wordpress_data:/var/www/html
+      - wordpress_data:/var/www/html:ro
     networks:
       - inception
     restart: unless-stopped

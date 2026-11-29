@@ -1,61 +1,54 @@
 #!/bin/bash
 set -euo pipefail
 
-INIT_MARKER="/var/lib/mysql/.inception_initialized"
-DATADIR="/var/lib/mysql"
+: "${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD is required}"
+: "${MYSQL_DATABASE:?MYSQL_DATABASE is required}"
+: "${MYSQL_USER:?MYSQL_USER is required}"
+: "${MYSQL_PASSWORD:?MYSQL_PASSWORD is required}"
 
-mkdir -p "$DATADIR" /var/run/mysqld
-chown -R mysql:mysql "$DATADIR" /var/run/mysqld || true
-
-if [ -f "$INIT_MARKER" ]; then
-  echo "Initialization marker present, starting mariadb in foreground"
-  exec /usr/sbin/mariadbd --basedir=/usr --datadir="$DATADIR" --plugin-dir=/usr/lib/mysql/plugin --user=mysql --console
+if [[ ! "$MYSQL_DATABASE" =~ ^[A-Za-z0-9_]+$ ]]; then
+    echo "MYSQL_DATABASE may contain only letters, numbers and underscores" >&2
+    exit 1
+fi
+if [[ ! "$MYSQL_USER" =~ ^[A-Za-z0-9_]+$ ]]; then
+    echo "MYSQL_USER may contain only letters, numbers and underscores" >&2
+    exit 1
 fi
 
-# Initialize database structure if missing
+escape_sql_string()
+{
+    printf '%s' "$1" | sed "s/'/''/g"
+}
+
+ROOT_PASSWORD_SQL="$(escape_sql_string "$MYSQL_ROOT_PASSWORD")"
+DB_PASSWORD_SQL="$(escape_sql_string "$MYSQL_PASSWORD")"
+DATADIR=/var/lib/mysql
+INIT_SQL=/run/mysqld/init.sql
+
+mkdir -p "$DATADIR" /run/mysqld
+chown mysql:mysql /run/mysqld
 if [ ! -d "$DATADIR/mysql" ]; then
-  echo "Initializing database files"
-  mariadb-install-db --user=mysql --datadir="$DATADIR" --auth-root-authentication-method=normal >/dev/null
+    chown -R mysql:mysql "$DATADIR"
+    mariadb-install-db \
+        --user=mysql \
+        --datadir="$DATADIR" \
+        --auth-root-authentication-method=normal \
+        --skip-test-db >/dev/null
 fi
 
-echo "Starting temporary mysqld for initial configuration"
-# Create init SQL file
-INIT_SQL_FILE="/tmp/mysql-init.sql"
-cat > "$INIT_SQL_FILE" <<-SQL
-ALTER USER IF EXISTS 'root'@'localhost' IDENTIFIED BY '${MYSQL_ROOT_PASSWORD}';
+cat > "$INIT_SQL" <<SQL
+ALTER USER 'root'@'localhost' IDENTIFIED BY '${ROOT_PASSWORD_SQL}';
 CREATE DATABASE IF NOT EXISTS \`${MYSQL_DATABASE}\`;
-CREATE USER IF NOT EXISTS '${MYSQL_USER}'@'%' IDENTIFIED BY '${MYSQL_PASSWORD}';
+CREATE USER IF NOT EXISTS '${MYSQL_USER}'@'%' IDENTIFIED BY '${DB_PASSWORD_SQL}';
+ALTER USER '${MYSQL_USER}'@'%' IDENTIFIED BY '${DB_PASSWORD_SQL}';
 GRANT ALL PRIVILEGES ON \`${MYSQL_DATABASE}\`.* TO '${MYSQL_USER}'@'%';
 FLUSH PRIVILEGES;
 SQL
+chown mysql:mysql "$INIT_SQL"
+chmod 600 "$INIT_SQL"
 
-# Use --init-file without restrictive flags so SQL can be executed at startup
-# This is the canonical way MariaDB initializes on first run
-/usr/sbin/mariadbd --basedir=/usr --datadir="$DATADIR" --plugin-dir=/usr/lib/mysql/plugin --user=mysql --init-file="$INIT_SQL_FILE" &
-MYSQLD_PID=$!
-
-# Wait for server to complete initialization and be ready
-retries=60
-until mysqladmin --protocol=socket -u root -p"${MYSQL_ROOT_PASSWORD}" ping --silent >/dev/null 2>&1; do
-  retries=$((retries-1))
-  if [ "$retries" -le 0 ]; then
-    echo "MariaDB server did not start successfully in time" >&2
-    kill "$MYSQLD_PID" 2>/dev/null || true
-    wait "$MYSQLD_PID" 2>/dev/null || true
-    exit 1
-  fi
-  sleep 1
-done
-
-echo "MariaDB initialized successfully"
-touch "$INIT_MARKER"
-
-# Stop the background server
-kill "$MYSQLD_PID" || true
-wait "$MYSQLD_PID" 2>/dev/null || true
-
-# Sleep for graceful shutdown
-sleep 2
-
-echo "Launching mariadb in foreground"
-exec /usr/sbin/mariadbd --basedir=/usr --datadir="$DATADIR" --plugin-dir=/usr/lib/mysql/plugin --user=mysql --console
+exec /usr/sbin/mariadbd \
+    --user=mysql \
+    --datadir="$DATADIR" \
+    --init-file="$INIT_SQL" \
+    --console

@@ -1,53 +1,84 @@
 #!/bin/bash
-# Setup script for Inception project
-# This script creates the necessary directories and configures the environment
+set -euo pipefail
 
-set -e
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ENV_FILE="$ROOT_DIR/srcs/.env"
+ENV_EXAMPLE="$ROOT_DIR/srcs/.env.example"
+USERNAME="$(id -un)"
+DATA_DIR="$HOME/data"
 
-echo "=========================================="
-echo "Inception Project Setup"
-echo "=========================================="
+set_env_value()
+{
+    local key="$1"
+    local value="$2"
 
-# Get the current username
-USERNAME=$(whoami)
-HOME_DIR=$(eval echo ~$USERNAME)
-DATA_DIR="$HOME_DIR/data"
+    if grep -q "^${key}=" "$ENV_FILE"; then
+        sed -i "s|^${key}=.*|${key}=${value}|" "$ENV_FILE"
+    else
+        printf '%s=%s\n' "$key" "$value" >> "$ENV_FILE"
+    fi
+}
 
-echo "Username: $USERNAME"
-echo "Home directory: $HOME_DIR"
-echo "Data directory: $DATA_DIR"
-echo ""
+setup_project()
+{
+    mkdir -p "$DATA_DIR/mariadb" "$DATA_DIR/wordpress"
+    chmod 755 "$DATA_DIR/mariadb" "$DATA_DIR/wordpress"
 
-# Create data directories
-echo "Creating data directories..."
-mkdir -p "$DATA_DIR/mariadb"
-mkdir -p "$DATA_DIR/wordpress"
-chmod 755 "$DATA_DIR/mariadb"
-chmod 755 "$DATA_DIR/wordpress"
-echo "✓ Data directories created"
+    if [ ! -f "$ENV_FILE" ]; then
+        cp "$ENV_EXAMPLE" "$ENV_FILE"
+        echo "Created srcs/.env from srcs/.env.example."
+    fi
 
-# Create .env from .env.example if it doesn't exist
-if [ ! -f .env ]; then
-    echo ""
-    echo "Creating .env from .env.example..."
-    cp .env.example .env
-    echo "✓ .env created. Please edit it with your desired configuration."
+    set_env_value "USER_DATA_PATH" "$DATA_DIR"
+    set_env_value "DOMAIN_NAME" "${USERNAME}.42.fr"
+    set_env_value "WP_URL" "https://${USERNAME}.42.fr"
+
+    echo "Data folders are ready under $DATA_DIR."
+    echo "Set the three passwords in srcs/.env before running make."
+    echo "Use the 42 login domain ${USERNAME}.42.fr in the VM hosts file."
+}
+
+check_env()
+{
+    local required_keys=(DB_NAME DB_USER DB_PASSWORD DB_ROOT_PASSWORD WP_TITLE WP_ADMIN WP_ADMIN_PASSWORD WP_ADMIN_EMAIL DOMAIN_NAME WP_URL USER_DATA_PATH)
+    local key
+    local value
+    local admin_name
+
+    if [ ! -f "$ENV_FILE" ]; then
+        echo "Missing srcs/.env. Run 'make setup' first." >&2
+        return 1
+    fi
+
+    for key in "${required_keys[@]}"; do
+        if ! grep -q "^${key}=" "$ENV_FILE"; then
+            echo "Missing ${key} in srcs/.env." >&2
+            return 1
+        fi
+        value="$(sed -n "s/^${key}=//p" "$ENV_FILE" | head -n 1)"
+        if [ -z "$value" ]; then
+            echo "${key} is empty in srcs/.env." >&2
+            return 1
+        fi
+    done
+
+    for key in DB_PASSWORD DB_ROOT_PASSWORD WP_ADMIN_PASSWORD; do
+        value="$(sed -n "s/^${key}=//p" "$ENV_FILE" | head -n 1)"
+        if [[ "$value" == CHANGE_ME* ]]; then
+            echo "Replace the placeholder for ${key} in srcs/.env." >&2
+            return 1
+        fi
+    done
+
+    admin_name="$(sed -n 's/^WP_ADMIN=//p' "$ENV_FILE" | head -n 1)"
+    if [[ "${admin_name,,}" == *admin* ]]; then
+        echo "WP_ADMIN must not contain the word 'admin' (evaluation rule)." >&2
+        return 1
+    fi
+}
+
+if [ "${1:-}" = "--check-env" ]; then
+    check_env
+else
+    setup_project
 fi
-
-# Update docker-compose.yml with the current user's data directory
-echo ""
-echo "Updating docker-compose.yml with data directory: $DATA_DIR"
-sed -i.bak "s|/home/[^/]*/data|$DATA_DIR|g" docker-compose.yml
-rm -f docker-compose.yml.bak
-echo "✓ docker-compose.yml updated"
-
-echo ""
-echo "=========================================="
-echo "Setup complete!"
-echo "=========================================="
-echo ""
-echo "Next steps:"
-echo "1. Edit .env if you need custom configuration"
-echo "2. Run: docker-compose build"
-echo "3. Run: docker-compose up -d"
-echo ""

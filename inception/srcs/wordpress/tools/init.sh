@@ -1,33 +1,55 @@
 #!/bin/bash
-set -e
+set -euo pipefail
 
-# Wait for MariaDB to accept connections. Use the configured app user if available,
-# otherwise keep waiting until the server is up and users are created by the DB init.
-echo "Waiting for MariaDB..."
-until mysql -h mariadb -u "${DB_USER}" -p"${DB_PASSWORD}" -e "SELECT 1" >/dev/null 2>&1; do
-  sleep 2
+required_variables=(DB_NAME DB_USER DB_PASSWORD WP_TITLE WP_ADMIN WP_ADMIN_PASSWORD WP_ADMIN_EMAIL WP_URL)
+for variable in "${required_variables[@]}"; do
+    if [ -z "${!variable:-}" ]; then
+        echo "${variable} is required" >&2
+        exit 1
+    fi
+done
+
+if [[ "${WP_ADMIN,,}" == *admin* ]]; then
+    echo "WP_ADMIN must not contain the word 'admin'" >&2
+    exit 1
+fi
+
+attempt=1
+max_attempts=60
+until mysql -h mariadb -u"${DB_USER}" -p"${DB_PASSWORD}" \
+    "${DB_NAME}" -e "SELECT 1" >/dev/null 2>&1; do
+    if [ "$attempt" -ge "$max_attempts" ]; then
+        echo "MariaDB did not become ready after ${max_attempts} attempts" >&2
+        exit 1
+    fi
+    echo "Waiting for MariaDB (${attempt}/${max_attempts})..."
+    sleep 2
+    attempt=$((attempt + 1))
 done
 
 cd /var/www/html
-
-# If WordPress is not present, download it. If files are already present on the
-# mounted volume, don't fail — only download when `index.php` is missing.
 if [ ! -f wp-config.php ]; then
-  if [ ! -f index.php ]; then
-    wp core download --allow-root
-  fi
+    if [ ! -f index.php ]; then
+        wp core download --allow-root --quiet
+    fi
+    wp config create \
+        --dbname="${DB_NAME}" \
+        --dbuser="${DB_USER}" \
+        --dbpass="${DB_PASSWORD}" \
+        --dbhost="mariadb:3306" \
+        --allow-root --quiet
+fi
 
-  # Create config if missing. Ignore errors if config already exists.
-  wp config create --dbname="${DB_NAME}" --dbuser="${DB_USER}" --dbpass="${DB_PASSWORD}" --dbhost="mariadb:3306" --allow-root --quiet || true
-
-  # Install WordPress only if not already installed
-  if ! wp core is-installed --allow-root >/dev/null 2>&1; then
-    wp core install --url="${WP_URL}" --title="${WP_TITLE}" --admin_user="${WP_ADMIN}" --admin_password="${WP_ADMIN_PASSWORD}" --admin_email="${WP_ADMIN_EMAIL}" --allow-root --quiet
-  fi
+if ! wp core is-installed --allow-root >/dev/null 2>&1; then
+    wp core install \
+        --url="${WP_URL}" \
+        --title="${WP_TITLE}" \
+        --admin_user="${WP_ADMIN}" \
+        --admin_password="${WP_ADMIN_PASSWORD}" \
+        --admin_email="${WP_ADMIN_EMAIL}" \
+        --allow-root --quiet
 fi
 
 chown -R www-data:www-data /var/www/html
 mkdir -p /run/php
-
-# Run php-fpm in foreground
-php-fpm7.4 -F
+exec php-fpm8.2 -F

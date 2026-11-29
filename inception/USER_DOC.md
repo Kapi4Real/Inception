@@ -1,50 +1,52 @@
-Ce que contient la stack:
-    `nginx` : sert le site (https) et redirige vers PHP.
-    `wordpress` : le site WordPress (PHP-FPM).
-    `mariadb` : la base de données.
+# Utiliser Inception sur la VM
 
-Comment démarrer rapidement :
+## Préparer et lancer
 
-```bash
-cd /home/kapi/Bureau/cpp/CPP/inception
-docker-compose up --build -d
+Depuis la racine du dépôt, avec ton compte 42 :
+
+```sh
+make setup
 ```
 
-Comment arrêter :
+La préparation crée `srcs/.env`, règle le domaine à partir de ton identifiant et crée les dossiers de données sous `$HOME/data`. Remplace les valeurs de mot de passe d’exemple dans `srcs/.env`, puis démarre la stack :
 
-```bash
-docker-compose stop
+```sh
+make
 ```
 
-Supprimer tout (conteneurs + volumes) :
+Le lancement construit les images et démarre NGINX, WordPress et MariaDB. Ouvre `https://<login>.42.fr`. Si le domaine ne résout pas dans la VM, ajoute `127.0.0.1 <login>.42.fr` à `/etc/hosts`.
 
-```bash
-docker-compose down -v --remove-orphans
+`srcs/.env` est ignoré par Git et doit rester local. Ne mets pas les mots de passe dans les fichiers suivis par Git.
+
+## Commandes utiles
+
+```sh
+make ps
+make logs
+make stop
+make down
 ```
 
-Où va le site ?
-    Ouvre : https://localhost
-    Admin WP : https://localhost/wp-admin
+Les commandes Compose directes doivent préciser le fichier et l’environnement :
 
-Où sont les mots de passe ?
-    Regarde le fichier `.env` à la racine. Exemple :
-
-```
-DB_USER=wordpress
-DB_PASSWORD=wordpress123
-WP_ADMIN=admin
-WP_ADMIN_PASSWORD=admin123
+```sh
+docker-compose --env-file srcs/.env -f srcs/docker-compose.yml ps
+docker-compose --env-file srcs/.env -f srcs/docker-compose.yml logs
 ```
 
-Ne laisse pas de vrais mots de passe dans le dépôt si c'est public.
+Pour ouvrir un shell de diagnostic dans WordPress :
 
-Comment vérifier si tout va bien :
-    Voir les conteneurs : `docker-compose ps`
-    Suivre les logs : `docker-compose logs -f`
-    Tester le site : `curl -k -I https://localhost`
+```sh
+docker-compose --env-file srcs/.env -f srcs/docker-compose.yml exec wordpress sh
+```
 
-Où sont les données ?
-    MariaDB : `volumes/mariadb`
-    WordPress (uploads) : `volumes/wordpress`
+Pour MariaDB, connecte-toi avec le client du service et les valeurs `DB_USER` et `DB_NAME` de `srcs/.env`. Saisis le mot de passe à l’invite au lieu de l’écrire dans une commande.
 
-Besoin d'aide pour une étape (installer un thème, créer l'utilisateur admin) ? Dis‑moi et je détaille.
+## Données et persistance
+
+- MariaDB stocke la base sous `$HOME/data/mariadb`.
+- WordPress stocke les fichiers du site sous `$HOME/data/wordpress`.
+- `make down` retire les conteneurs et le réseau sans supprimer ces dossiers.
+- `make fclean` retire également les volumes Docker nommés ; les fichiers de données hôtes restent sous `$HOME/data`.
+
+Après un redémarrage de la VM, lance `make` puis vérifie que le site et les modifications WordPress sont toujours présents.
