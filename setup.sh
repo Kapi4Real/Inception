@@ -22,7 +22,6 @@ set_env_value()
 setup_project()
 {
     mkdir -p "$DATA_DIR/mariadb" "$DATA_DIR/wordpress"
-    chmod 755 "$DATA_DIR/mariadb" "$DATA_DIR/wordpress"
 
     if [ ! -f "$ENV_FILE" ]; then
         cp "$ENV_EXAMPLE" "$ENV_FILE"

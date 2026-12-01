@@ -30,14 +30,14 @@ make down
 Les commandes Compose directes doivent préciser le fichier et l’environnement :
 
 ```sh
-docker-compose --env-file srcs/.env -f srcs/docker-compose.yml ps
-docker-compose --env-file srcs/.env -f srcs/docker-compose.yml logs
+docker compose --env-file srcs/.env -f srcs/docker compose.yml ps
+docker compose --env-file srcs/.env -f srcs/docker compose.yml logs
 ```
 
 Pour ouvrir un shell de diagnostic dans WordPress :
 
 ```sh
-docker-compose --env-file srcs/.env -f srcs/docker-compose.yml exec wordpress sh
+docker compose --env-file srcs/.env -f srcs/docker compose.yml exec wordpress sh
 ```
 
 Pour MariaDB, connecte-toi avec le client du service et les valeurs `DB_USER` et `DB_NAME` de `srcs/.env`. Saisis le mot de passe à l’invite au lieu de l’écrire dans une commande.

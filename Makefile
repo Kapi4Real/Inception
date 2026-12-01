@@ -1,5 +1,11 @@
 SHELL := /bin/bash
-COMPOSE := docker-compose --env-file srcs/.env -f srcs/docker-compose.yml
+COMPOSE_BIN := $(shell if docker compose version >/dev/null 2>&1; then printf 'docker compose'; elif command -v docker-compose >/dev/null 2>&1; then printf 'docker-compose'; else printf 'docker-compose'; fi)
+ifeq ($(shell docker info >/dev/null 2>&1; echo $$?),0)
+COMPOSE_PREFIX :=
+else
+COMPOSE_PREFIX := sudo
+endif
+COMPOSE := $(COMPOSE_PREFIX) $(COMPOSE_BIN) --env-file srcs/.env -f srcs/docker-compose.yml
 
 .DEFAULT_GOAL := up
 .PHONY: help setup check-env build up down logs ps clean fclean re start stop restart

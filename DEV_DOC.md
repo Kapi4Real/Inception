@@ -1,45 +1,45 @@
-Petit guide pour un dev qui veut lancer le projet rapidement.
+# Developer notes
 
-Prérequis :
-    Installer Docker et Docker Compose.
-    Git pour cloner le repo.
+## Prerequisites
 
-1) Cloner et aller dans le dossier :
+- Docker Engine with Compose V2 (`docker compose`) or Compose V1 (`docker-compose`).
+- Git and Make.
 
-```bash
-git clone <repo-url> inception
-cd inception
+## Setup and start
+
+From the repository root:
+
+```sh
+make setup
 ```
 
-2) Vérifier / modifier les variables dans `.env` si nécessaire.
+This creates `srcs/.env` from `srcs/.env.example` if it does not exist and prepares `$HOME/data/{mariadb,wordpress}`. Set the three password values in `srcs/.env` before the first launch. The file is ignored by Git and must never be committed.
 
-3) Lancer tout (build + démarre) :
+Start the services with:
 
-```bash
-make up
+```sh
+make
 ```
 
-4) Arrêter :
+The Makefile builds and starts the MariaDB, WordPress/PHP-FPM, and NGINX containers using `srcs/docker-compose.yml`. Only NGINX publishes port 443. Open `https://<login>.42.fr`; for local testing, map that hostname to the VM address in `/etc/hosts`.
 
-```bash
-make stop
+## Useful commands
+
+```sh
+make ps       # service status
+make logs     # follow service logs
+make stop     # stop without removing containers
+make down     # remove containers and network
+make fclean   # also remove Compose volumes
 ```
 
-5) Tout supprimer (conteneurs + volumes) :
+Direct Compose commands must use the environment file and Compose file explicitly:
 
-```bash
-make down
+```sh
+docker compose --env-file srcs/.env -f srcs/docker-compose.yml ps
+docker compose --env-file srcs/.env -f srcs/docker-compose.yml logs
 ```
 
-Commandes utiles directes (sans Makefile) :
-    `docker-compose ps` — lister   conteneurs
-    `docker-compose logs -f`
-suivre les logs
-    `docker-compose exec wordpress sh` — ouvrir un shell dans WordPress
+## Persistent data
 
-Où sont les données ?
-    `volumes/mariadb` (base de données)
-    `volumes/wordpress` (uploads, thèmes)
-
-Astuce debug :
-    Si 502 → vérifier que PHP-FPM écoute (dans `wordpress`) et que `nginx` pointe sur le bon port.
+Compose volumes bind to `$HOME/data/mariadb` and `$HOME/data/wordpress`. `make down` and `make fclean` do not delete these host directories. Remove them manually only when you intentionally want to erase the database and WordPress site.
