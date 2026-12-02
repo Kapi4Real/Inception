@@ -36,7 +36,6 @@ setup_project()
     migrate_legacy_secret "DB_PASSWORD" "db_password.txt"
     migrate_legacy_secret "DB_ROOT_PASSWORD" "db_root_password.txt"
     migrate_legacy_secret "WP_ADMIN_PASSWORD" "wp_admin_password.txt"
-    # Remove passwords left by older versions; credentials now live in ignored secret files.
     sed -i '/^DB_PASSWORD=/d; /^DB_ROOT_PASSWORD=/d; /^WP_ADMIN_PASSWORD=/d' "$ENV_FILE"
     create_secret "db_password.txt"
     create_secret "db_root_password.txt"
