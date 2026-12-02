@@ -35,7 +35,7 @@ build: check-env
 
 up: check-env
 	@$(COMPOSE) up --build -d
-	@echo "Services started. Open https://<login>.42.fr"
+	@echo "Services started. Open https://ccouton.42.fr/"
 
 start: up
 
