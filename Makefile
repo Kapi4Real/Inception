@@ -12,7 +12,7 @@ COMPOSE := $(COMPOSE_PREFIX) $(COMPOSE_BIN) --env-file srcs/.env -f srcs/docker-
 
 help:
 	@echo "Inception - commands:"
-	@echo "  make setup     Create data folders and srcs/.env from its example"
+	@echo "  make setup     Create data folders, srcs/.env, and local password secrets"
 	@echo "  make           Validate configuration, build images and start services"
 	@echo "  make build     Build service images"
 	@echo "  make up        Build and start the stack"

@@ -2,6 +2,7 @@
 /srcs/.env
 secrets/*
 !secrets/README.md
+!secrets/*.example
 **/.DS_Store
 *.log
 volumes/

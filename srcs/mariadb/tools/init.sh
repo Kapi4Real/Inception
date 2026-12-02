@@ -1,10 +1,21 @@
 #!/bin/bash
 set -euo pipefail
 
-: "${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD is required}"
 : "${MYSQL_DATABASE:?MYSQL_DATABASE is required}"
 : "${MYSQL_USER:?MYSQL_USER is required}"
-: "${MYSQL_PASSWORD:?MYSQL_PASSWORD is required}"
+: "${MYSQL_ROOT_PASSWORD_FILE:?MYSQL_ROOT_PASSWORD_FILE is required}"
+: "${MYSQL_PASSWORD_FILE:?MYSQL_PASSWORD_FILE is required}"
+
+if [ ! -r "$MYSQL_ROOT_PASSWORD_FILE" ] || [ ! -r "$MYSQL_PASSWORD_FILE" ]; then
+    echo "MariaDB password secret files are not readable" >&2
+    exit 1
+fi
+MYSQL_ROOT_PASSWORD="$(cat "$MYSQL_ROOT_PASSWORD_FILE")"
+MYSQL_PASSWORD="$(cat "$MYSQL_PASSWORD_FILE")"
+if [ -z "$MYSQL_ROOT_PASSWORD" ] || [ -z "$MYSQL_PASSWORD" ]; then
+    echo "MariaDB password secrets must not be empty" >&2
+    exit 1
+fi
 
 if [[ ! "$MYSQL_DATABASE" =~ ^[A-Za-z0-9_]+$ ]]; then
     echo "MYSQL_DATABASE may contain only letters, numbers and underscores" >&2

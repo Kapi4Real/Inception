@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-required_variables=(DB_NAME DB_USER DB_PASSWORD WP_TITLE WP_ADMIN WP_ADMIN_PASSWORD WP_ADMIN_EMAIL WP_URL)
+required_variables=(DB_NAME DB_USER DB_PASSWORD_FILE WP_TITLE WP_ADMIN WP_ADMIN_PASSWORD_FILE WP_ADMIN_EMAIL WP_USER WP_USER_EMAIL WP_USER_PASSWORD_FILE WP_URL)
 for variable in "${required_variables[@]}"; do
     if [ -z "${!variable:-}" ]; then
         echo "${variable} is required" >&2
@@ -9,8 +9,22 @@ for variable in "${required_variables[@]}"; do
     fi
 done
 
+for secret_file in "$DB_PASSWORD_FILE" "$WP_ADMIN_PASSWORD_FILE" "$WP_USER_PASSWORD_FILE"; do
+    if [ ! -r "$secret_file" ] || [ ! -s "$secret_file" ]; then
+        echo "Required password secret is missing or empty: ${secret_file}" >&2
+        exit 1
+    fi
+done
+DB_PASSWORD="$(cat "$DB_PASSWORD_FILE")"
+WP_ADMIN_PASSWORD="$(cat "$WP_ADMIN_PASSWORD_FILE")"
+WP_USER_PASSWORD="$(cat "$WP_USER_PASSWORD_FILE")"
+
 if [[ "${WP_ADMIN,,}" == *admin* ]]; then
     echo "WP_ADMIN must not contain the word 'admin'" >&2
+    exit 1
+fi
+if [ "$WP_ADMIN" = "$WP_USER" ]; then
+    echo "WP_ADMIN and WP_USER must be different accounts" >&2
     exit 1
 fi
 
@@ -54,6 +68,13 @@ if ! wp core is-installed --allow-root >/dev/null 2>&1; then
         --admin_user="${WP_ADMIN}" \
         --admin_password="${WP_ADMIN_PASSWORD}" \
         --admin_email="${WP_ADMIN_EMAIL}" \
+        --allow-root --quiet
+fi
+
+if ! wp user get "$WP_USER" --field=ID --allow-root >/dev/null 2>&1; then
+    wp user create "$WP_USER" "$WP_USER_EMAIL" \
+        --role=subscriber \
+        --user_pass="$WP_USER_PASSWORD" \
         --allow-root --quiet
 fi
 
