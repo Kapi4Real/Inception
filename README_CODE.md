@@ -94,8 +94,9 @@ Part de Debian, installe PHP-FPM et ses extensions, configure FPM sur le port in
 
 1. Valide les variables nécessaires et refuse un nom administrateur contenant `admin`.
 2. Attend MariaDB en réessayant un nombre limité de fois.
-3. Télécharge WordPress si nécessaire, crée `wp-config.php`, puis installe le site seulement s’il ne l’est pas déjà.
-4. Donne les fichiers à `www-data`, puis lance `php-fpm8.2 -F` au premier plan.
+3. Télécharge WordPress si nécessaire, crée `wp-config.php` et remet ses paramètres DB en phase avec `.env` à chaque démarrage ; cela couvre les volumes WordPress persistants avec d’anciens identifiants.
+4. Installe le site seulement s’il ne l’est pas déjà.
+5. Donne les fichiers à `www-data`, puis lance `php-fpm8.2 -F` au premier plan.
 
 L’installation conditionnelle évite de réinstaller WordPress à chaque démarrage et le volume conserve les fichiers/configurations du site.
 

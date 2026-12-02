@@ -40,6 +40,13 @@ if [ ! -f wp-config.php ]; then
         --allow-root --quiet
 fi
 
+# The WordPress volume may contain a config created with older credentials.
+# Keep its database settings aligned with the current environment on startup.
+wp config set DB_NAME "$DB_NAME" --type=constant --allow-root --quiet
+wp config set DB_USER "$DB_USER" --type=constant --allow-root --quiet
+wp config set DB_PASSWORD "$DB_PASSWORD" --type=constant --allow-root --quiet
+wp config set DB_HOST "mariadb:3306" --type=constant --allow-root --quiet
+
 if ! wp core is-installed --allow-root >/dev/null 2>&1; then
     wp core install \
         --url="${WP_URL}" \
